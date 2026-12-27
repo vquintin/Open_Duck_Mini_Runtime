@@ -23,6 +23,7 @@ from mini_bdx_runtime.rl_utils import LowPassActionFilter, make_action_dict
 from mini_bdx_runtime.feetech_bus import HealthPoller
 from mini_bdx_runtime.pi_power import PiPower, decode_throttled
 from mini_bdx_runtime.rustypot_position_hwi import HWI
+from mini_bdx_runtime.resume_ramp import ResumeRamp
 from mini_bdx_runtime.sounds import Sounds
 from mini_bdx_runtime.telemetry import TelemetryWriter
 from mini_bdx_runtime.xbox_controller import XBoxController
@@ -207,6 +208,8 @@ class RLWalk:
         self.command_ramp = CommandRamp(1 / self.control_freq)
         self.head_ramp = CommandRamp(1 / self.control_freq, rates=HEAD_SLEW_RATES, deadzone=(0.0,) * 4)
         self.head_range = head_range
+        # The first second after a pause, on the servo targets.
+        self.resume_ramp = ResumeRamp(1 / self.control_freq)
 
         self.paused = self.duck_config.start_paused
 
@@ -458,6 +461,9 @@ class RLWalk:
                         self.xbox_controller.get_last_command()
                     )
                     self.last_commands = list(self.last_commands)
+                    if self.resume_ramp.active:
+                        # Leaving the pause: stand first, walk after.
+                        self.last_commands[0:3] = [0.0, 0.0, 0.0]
                     self.last_commands[0:3] = self.command_ramp.step(self.last_commands[0:3])
                     self.last_commands[3:7] = self.head_ramp.step(self.last_commands[3:7])
                     if self.buttons.dpad_up.triggered:
@@ -503,6 +509,7 @@ class RLWalk:
                     self.reset_stats()
                     self.command_ramp.reset()
                     self.head_ramp.reset()
+                    self.resume_ramp.reset()
                     # Nothing reads the servos while paused.
                     self.last_servo_read_t = time.time()
                     continue
@@ -579,6 +586,7 @@ class RLWalk:
                 # faster than the servos can follow.
                 bounded = np.clip(self.motor_targets, self.target_low, self.target_high)
                 self.stats_offset_clips += int(np.count_nonzero(bounded != self.motor_targets))
+                bounded = self.resume_ramp.blend(bounded, self.prev_motor_targets)
                 max_step = self.max_motor_velocity / self.control_freq
                 limited = np.clip(
                     bounded,

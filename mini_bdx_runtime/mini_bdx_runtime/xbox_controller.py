@@ -289,7 +289,8 @@ class XBoxController:
                 self.LB_pressed = False
                 self.RB_pressed = False
 
-        up_down = self.p1.get_hat(0)[1] if self.p1.get_numhats() > 0 else 0
+        # The D-pad: hat x is -1 left / +1 right, y +1 up / -1 down.
+        left_right, up_down = self.p1.get_hat(0) if self.p1.get_numhats() > 0 else (0, 0)
 
         return (
             np.around(last_commands, ROUND_DECIMALS),
@@ -302,6 +303,7 @@ class XBoxController:
             left_trigger,
             right_trigger,
             up_down,
+            left_right,
         )
 
     def get_last_command(self) -> tuple:
@@ -312,6 +314,7 @@ class XBoxController:
         LB_pressed = False
         RB_pressed = False
         up_down = 0
+        left_right = 0
         with contextlib.suppress(Exception):
             (
                 self.last_commands,
@@ -324,6 +327,7 @@ class XBoxController:
                 self.last_left_trigger,
                 self.last_right_trigger,
                 up_down,
+                left_right,
             ) = self.cmd_queue.get(False)  # non blocking
 
         self.buttons.update(
@@ -335,6 +339,8 @@ class XBoxController:
             RB_pressed,
             up_down == 1,
             up_down == -1,
+            left_right == -1,
+            left_right == 1,
         )
 
         return (

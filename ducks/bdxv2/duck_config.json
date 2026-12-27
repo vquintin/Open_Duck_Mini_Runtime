@@ -13,7 +13,14 @@
         "antennas": false,
         "speaker": false,
         "microphone": false,
-        "camera": false
+        "camera": false,
+        "oled_eyes": true
+    },
+    "oled_eyes": {
+        "bus": 0,
+        "left_address": "0x3c",
+        "right_address": "0x3d",
+        "rotate_180": false
     },
     "joints_offsets": {
         "left_hip_yaw": 0.0,

@@ -30,6 +30,7 @@ let
     "excite_servos"
     "sway_delay"
     "read_bench"
+    "oled_eyes_test"
   ];
 
   # Nicer command names than the raw filename for a few scripts.

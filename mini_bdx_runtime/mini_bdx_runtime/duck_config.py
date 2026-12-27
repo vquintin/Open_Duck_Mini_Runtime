@@ -90,5 +90,9 @@ class DuckConfig:
         self.speaker = expression_features.get("speaker", False)
         self.microphone = expression_features.get("microphone", False)
         self.camera = expression_features.get("camera", False)
+        # Two SSD1306 OLEDs as eyes (oled_eyes.py); its own section for the
+        # bus, addresses and orientation.
+        self.oled_eyes = expression_features.get("oled_eyes", False)
+        self.oled_eyes_config = self.json_config.get("oled_eyes", {})
 
         self.joints_offset = self.json_config.get("joints_offsets", dict(DEFAULT_JOINTS_OFFSET))

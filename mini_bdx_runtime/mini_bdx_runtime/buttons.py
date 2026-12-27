@@ -40,6 +40,8 @@ class Buttons:
         self.RB = Button()
         self.dpad_up = Button()
         self.dpad_down = Button()
+        self.dpad_left = Button()
+        self.dpad_right = Button()
 
     def update(
         self,
@@ -51,6 +53,8 @@ class Buttons:
         RB: bool,
         dpad_up: bool,
         dpad_down: bool,
+        dpad_left: bool = False,
+        dpad_right: bool = False,
     ) -> None:
         self.A.update(A)
         self.B.update(B)
@@ -60,6 +64,8 @@ class Buttons:
         self.RB.update(RB)
         self.dpad_up.update(dpad_up)
         self.dpad_down.update(dpad_down)
+        self.dpad_left.update(dpad_left)
+        self.dpad_right.update(dpad_right)
 
 
 if __name__ == "__main__":

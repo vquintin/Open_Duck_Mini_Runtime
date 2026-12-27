@@ -11,12 +11,16 @@ let
   # Software I2C for the IMU; see firmwareI2c below.
   i2cGpioOverlay = "${config.boot.kernelPackages.kernel}/dtbs/overlays/i2c-gpio.dtbo";
   i2cGpioOverlayLine = "dtoverlay=i2c-gpio,bus=1,i2c_gpio_sda=2,i2c_gpio_scl=3";
+  # Every config.txt line a duck needs, the IMU's first (see
+  # nix/firmware-config.nix for the per-duck ones).
+  firmwareLines = [ i2cGpioOverlayLine ] ++ config.duck.firmwareConfig;
 in
 {
   imports = [
     "${modulesPath}/installer/sd-card/sd-image-aarch64.nix"
     ./wifi.nix
     ./user.nix
+    ./firmware-config.nix
   ];
 
   # sd-image-aarch64.nix pulls in the installer's profiles/base.nix: disk
@@ -92,8 +96,9 @@ in
   sdImage.populateFirmwareCommands = lib.mkAfter ''
     # Copied read-only out of the store.
     chmod u+w firmware/config.txt
-    echo "${i2cGpioOverlayLine}" >> firmware/config.txt
-    mkdir -p firmware/overlays
+    ${lib.concatMapStrings (line: ''
+      echo ${lib.escapeShellArg line} >> firmware/config.txt
+    '') firmwareLines}    mkdir -p firmware/overlays
     cp ${i2cGpioOverlay} firmware/overlays/i2c-gpio.dtbo
   '';
   #
@@ -112,7 +117,9 @@ in
     if [ -f ${fw}/config.txt ] \
       && ! { ${cmp} -s ${i2cGpioOverlay} ${fw}/overlays/i2c-gpio.dtbo \
              && ! ${grep} -qx 'dtparam=i2c_arm=on' ${fw}/config.txt \
-             && ${grep} -qx '${i2cGpioOverlayLine}' ${fw}/config.txt; }; then
+             ${lib.concatMapStrings (line: ''
+               && ${grep} -qxF ${lib.escapeShellArg line} ${fw}/config.txt \
+             '') firmwareLines}; }; then
       readonly=
       ${findmnt} -no OPTIONS ${fw} | ${grep} -qw ro && readonly=1
       if [ -n "$readonly" ]; then ${mount} -o remount,rw ${fw}; fi
@@ -121,9 +128,10 @@ in
         || cp ${i2cGpioOverlay} ${fw}/overlays/i2c-gpio.dtbo
       ${grep} -qx 'dtparam=i2c_arm=on' ${fw}/config.txt \
         && ${pkgs.gnused}/bin/sed -i '/^dtparam=i2c_arm=on$/d' ${fw}/config.txt
-      ${grep} -qx '${i2cGpioOverlayLine}' ${fw}/config.txt \
-        || echo '${i2cGpioOverlayLine}' >> ${fw}/config.txt
-      ${pkgs.coreutils}/bin/sync -f ${fw}
+      ${lib.concatMapStrings (line: ''
+        ${grep} -qxF ${lib.escapeShellArg line} ${fw}/config.txt \
+          || echo ${lib.escapeShellArg line} >> ${fw}/config.txt
+      '') firmwareLines}      ${pkgs.coreutils}/bin/sync -f ${fw}
       if [ -n "$readonly" ]; then ${mount} -o remount,ro ${fw}; fi
     fi
   '';
